@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>PSL AI Prediction Suite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex items-center justify-center p-4 font-sans">
+
+    <div class="max-w-xl w-full bg-slate-800 p-8 rounded-3xl shadow-2xl border border-slate-700">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-black text-yellow-500 italic tracking-tighter uppercase">PSL AI Score Predictor</h1>
+            <p class="text-slate-400 text-xs font-bold uppercase tracking-widest mt-1">Jawad | Nimra | Amna</p>
+        </header>
+
+        <form id="megaForm" class="space-y-5">
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-slate-900 p-3 rounded-2xl border border-yellow-500/20">
+                    <label class="block text-[10px] font-bold text-yellow-500 uppercase mb-1">Match Phase</label>
+                    <select name="phase" id="phase" onchange="updateUI()" class="w-full bg-transparent outline-none cursor-pointer">
+                        <option value="1st">1st Innings</option>
+                        <option value="2nd">2nd Innings</option>
+                    </select>
+                </div>
+                <div id="verCol" class="bg-slate-900 p-3 rounded-2xl border border-yellow-500/20 hidden">
+                    <label class="block text-[10px] font-bold text-yellow-500 uppercase mb-1">Model Version</label>
+                    <select name="version" class="w-full bg-transparent outline-none cursor-pointer">
+                        <option value="v2">Advanced V2</option>
+                        <option value="v1">Simple V1</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-slate-700 p-3 rounded-2xl">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase">Batting Team</label>
+                    <select name="batting_team" id="batting_team" class="w-full bg-transparent outline-none">
+                        {% for t in teams %} <option value="{{t}}">{{t}}</option> {% endfor %}
+                    </select>
+                </div>
+                <div class="bg-slate-700 p-3 rounded-2xl">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase">Bowling Team</label>
+                    <select name="bowling_team" id="bowling_team" class="w-full bg-transparent outline-none">
+                        {% for t in teams %} <option value="{{t}}">{{t}}</option> {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div id="targetInput" class="hidden animate-pulse">
+                <label class="block text-[10px] font-bold text-yellow-500 uppercase ml-1">Target Score</label>
+                <input type="number" name="target_score" placeholder="e.g., 185" min="1" max="400" class="w-full bg-slate-900 p-4 rounded-2xl border border-yellow-500/30 outline-none focus:border-yellow-500">
+            </div>
+
+            <div class="grid grid-cols-3 gap-4">
+                <div class="bg-slate-700 p-3 rounded-2xl">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase">Score</label>
+                    <input type="number" name="current_score" min="0" max="450" class="w-full bg-transparent outline-none" required>
+                </div>
+                <div class="bg-slate-700 p-3 rounded-2xl">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase">Wickets</label>
+                    <select name="wickets" class="w-full bg-transparent outline-none">
+                        {% for i in range(11) %} <option value="{{i}}">{{i}}</option> {% endfor %}
+                    </select>
+                </div>
+                <div class="bg-slate-700 p-3 rounded-2xl">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase">Overs</label>
+                    <input type="number" step="0.1" name="over" min="0" max="20" class="w-full bg-transparent outline-none" required>
+                </div>
+            </div>
+
+            <button type="submit" class="w-full bg-yellow-500 text-slate-900 font-black py-5 rounded-2xl hover:bg-yellow-400 transition transform hover:scale-[1.02] uppercase tracking-widest shadow-xl shadow-yellow-500/20">Analyze Performance</button>
+        </form>
+
+        <div id="finalRes" class="mt-8 hidden p-8 bg-slate-900 rounded-3xl border-2 border-yellow-500/50 text-center shadow-inner">
+            <p id="resHead" class="text-xs font-bold text-yellow-600 uppercase tracking-widest mb-2"></p>
+            <div id="resMain" class="text-7xl font-black text-yellow-500 italic tracking-tighter">0</div>
+            <p id="resSub" class="text-sm font-bold text-slate-400 mt-3 uppercase"></p>
+        </div>
+    </div>
+
+    <script>
+        const batSelect = document.getElementById('batting_team');
+        const bowSelect = document.getElementById('bowling_team');
+
+        // Logic to disable selected batting team in bowling dropdown
+        function updateTeamDropdowns() {
+            const selectedBat = batSelect.value;
+            Array.from(bowSelect.options).forEach(opt => {
+                opt.disabled = (opt.value === selectedBat);
+            });
+            if(bowSelect.value === selectedBat) {
+                bowSelect.selectedIndex = (batSelect.selectedIndex + 1) % bowSelect.options.length;
+            }
+        }
+
+        batSelect.addEventListener('change', updateTeamDropdowns);
+        window.onload = updateTeamDropdowns;
+
+        function updateUI() {
+            const phase = document.getElementById('phase').value;
+            const isSecond = phase === "2nd";
+            document.getElementById('targetInput').style.display = isSecond ? "block" : "none";
+            document.getElementById('verCol').style.display = isSecond ? "block" : "none";
+        }
+
+        document.getElementById('megaForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const res = await fetch('/predict', { method: 'POST', body: new FormData(e.target) });
+            const data = await res.json();
+
+            if(data.status === 'success') {
+                document.getElementById('finalRes').classList.remove('hidden');
+                if(data.type === 'score') {
+                    document.getElementById('resHead').innerText = "Projected Total Score";
+                    document.getElementById('resMain').innerText = data.result;
+                    document.getElementById('resSub').innerText = data.team + " (1st Innings)";
+                } else {
+                    document.getElementById('resHead').innerText = "Win Probability (" + data.ver_name + ")";
+                    document.getElementById('resMain').innerText = data.result + "%";
+                    document.getElementById('resSub').innerText = data.team + " (Chasing)";
+                }
+            } else {
+                alert(data.message);
+            }
+        };
+    </script>
+</body>
+</html>
