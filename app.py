@@ -5,18 +5,53 @@ import joblib
 
 app = Flask(__name__)
 
-# --- MODELS LOAD  ---
-# compile=False added to avoid deserialization errors with metrics like MSE/MAE
-model_v1 = tf.keras.models.load_model('psl_winner_model.h5', compile=False)
-scaler_v1 = joblib.load('scaler.joblib')
+# # --- MODELS LOAD  ---
+# # compile=False added to avoid deserialization errors with metrics like MSE/MAE
+# model_v1 = tf.keras.models.load_model('psl_winner_model.h5', compile=False)
+# scaler_v1 = joblib.load('scaler.joblib')
+#
+# model_v2 = tf.keras.models.load_model('psl_winner_model2.h5', compile=False)
+# scaler_v2 = joblib.load('scaler2.joblib')
+#
+# model_v3 = tf.keras.models.load_model('psl_score_model3.h5', compile=False)
+# scaler_v3 = joblib.load('scaler3.joblib')
+#
+# encoder = joblib.load('team_encoder.joblib')
 
-model_v2 = tf.keras.models.load_model('psl_winner_model2.h5', compile=False)
-scaler_v2 = joblib.load('scaler2.joblib')
 
-model_v3 = tf.keras.models.load_model('psl_score_model3.h5', compile=False)
-scaler_v3 = joblib.load('scaler3.joblib')
+# --- CUSTOM LAYER TO FIX VERSION MISMATCH ---
+from tensorflow.keras.layers import InputLayer
 
-encoder = joblib.load('team_encoder.joblib')
+class CustomInputLayer(InputLayer):
+    def __init__(self, *args, **kwargs):
+        # Render/Keras version mismatch fix: ignore unrecognized arguments
+        kwargs.pop('optional', None)
+        if 'batch_shape' in kwargs:
+            kwargs['input_shape'] = kwargs.pop('batch_shape')[1:]
+        super().__init__(*args, **kwargs)
+
+# Custom objects dictionary for loading
+custom_objects = {'InputLayer': CustomInputLayer}
+
+# --- MODELS LOAD ---
+try:
+    # Model V1
+    model_v1 = tf.keras.models.load_model('psl_winner_model.h5', custom_objects=custom_objects, compile=False)
+    scaler_v1 = joblib.load('scaler.joblib')
+
+    # Model V2
+    model_v2 = tf.keras.models.load_model('psl_winner_model2.h5', custom_objects=custom_objects, compile=False)
+    scaler_v2 = joblib.load('scaler2.joblib')
+
+    # Model V3 (Score Predictor)
+    model_v3 = tf.keras.models.load_model('psl_score_model3.h5', custom_objects=custom_objects, compile=False)
+    scaler_v3 = joblib.load('scaler3.joblib')
+
+    encoder = joblib.load('team_encoder.joblib')
+    print("All models and scalers loaded successfully!")
+
+except Exception as e:
+    print(f"Error loading models: {e}")
 
 
 @app.route('/')
